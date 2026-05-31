@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>เกมผีไม่จำกัดด่าน 👻</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  background: black;
+  color: white;
+  overflow: hidden;
+}
+
+#menu {
+  text-align: center;
+  margin-top: 100px;
+}
+
+button {
+  padding: 15px 25px;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+#hud {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  background: rgba(0,0,0,0.5);
+  padding: 10px;
+  border-radius: 10px;
+  z-index: 10;
+}
+
+#camera {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  position: relative;
+}
+
+#map {
+  width: 3000px;
+  height: 3000px;
+  position: relative;
+  background: #111;
+}
+
+#player {
+  position: absolute;
+  font-size: 50px;
+}
+
+.ghost, .dancer {
+  position: absolute;
+  font-size: 80px;
+}
+
+.item {
+  position: absolute;
+  font-size: 35px;
+  cursor: pointer;
+}
+
+#gameover {
+  display: none;
+  text-align: center;
+  font-size: 40px;
+  color: red;
+  margin-top: 100px;
+}
+</style>
+</head>
+
+<body>
+
+<div id="menu">
+  <h1>👻 เกมผีแผนที่ใหญ่</h1>
+  <button onclick="startGame()">🎮 เริ่มเกม</button>
+</div>
+
+<div id="hud">
+  📍 ด่าน: <span id="level">1</span><br>
+  ❤️ HP: <span id="hp">100</span><br>
+  🍬 เควส: <span id="score">0</span>/<span id="target">10</span>
+</div>
+
+<div id="camera">
+  <div id="map">
+    <div id="player">🧑</div>
+  </div>
+</div>
+
+<div id="gameover">💀 ตายแล้ว!</div>
+
+<audio id="sound">
+  <source src="https://www.myinstants.com/media/sounds/scream.mp3">
+</audio>
+
+<script>
+let level = 1;
+let hp = 100;
+let score = 0;
+let target = 10;
+
+let px = 1500;
+let py = 1500;
+
+let ghost, dancer;
+let started = false;
+
+/* 🎮 เริ่มเกม */
+function startGame() {
+  if (started) return; // กันกดซ้ำ
+  started = true;
+
+  document.getElementById("menu").style.display = "none";
+
+  spawnPlayer();
+  spawnGhost();
+  spawnDancer();
+  spawnItems();
+
+  window.addEventListener("keydown", movePlayer);
+
+  setInterval(moveGhost, 800);
+  setInterval(moveDancer, 5000);
+
+  gameLoop();
+  updateHUD();
+}
+
+/* 🧑 ผู้เล่น */
+function spawnPlayer() {
+  let p = document.getElementById("player");
+  p.style.left = px + "px";
+  p.style.top = py + "px";
+}
+
+function movePlayer(e) {
+  let speed = 25;
+
+  if (e.key === "ArrowUp") py -= speed;
+  if (e.key === "ArrowDown") py += speed;
+  if (e.key === "ArrowLeft") px -= speed;
+  if (e.key === "ArrowRight") px += speed;
+
+  spawnPlayer();
+}
+
+/* 👻 ผี */
+function spawnGhost() {
+  ghost = document.createElement("div");
+  ghost.className = "ghost";
+  ghost.innerText = "👻";
+  document.getElementById("map").appendChild(ghost);
+}
+
+/* 💃 นางรำ */
+function spawnDancer() {
+  dancer = document.createElement("div");
+  dancer.className = "dancer";
+  dancer.innerText = "💃";
+  document.getElementById("map").appendChild(dancer);
+}
+
+/* 🍬 ของ */
+function spawnItems() {
+  document.querySelectorAll(".item").forEach(e => e.remove());
+
+  target = 10 + level * 2;
+  score = 0;
+
+  for (let i = 0; i < target; i++) {
+    let item = document.createElement("div");
+    item.className = "item";
+    item.innerText = "🍬";
+
+    item.style.left = Math.random() * 2900 + "px";
+    item.style.top = Math.random() * 2900 + "px";
+
+    item.onclick = () => {
+      item.remove();
+      score++;
+      updateHUD();
+
+      if (score >= target) nextLevel();
+    };
+
+    document.getElementById("map").appendChild(item);
+  }
+}
+
+/* 📈 ด่าน */
+function nextLevel() {
+  level++;
+  hp += 10;
+  spawnItems();
+  updateHUD();
+}
+
+/* 👻 ผีเดิน */
+function moveGhost() {
+  let x = px + (Math.random() * 500 - 250);
+  let y = py + (Math.random() * 500 - 250);
+
+  ghost.style.left = x + "px";
+  ghost.style.top = y + "px";
+
+  checkDamage(x, y, 10);
+}
+
+/* 💃 นางรำเดิน */
+function moveDancer() {
+  let x = px + (Math.random() * 900 - 450);
+  let y = py + (Math.random() * 900 - 450);
+
+  dancer.style.left = x + "px";
+  dancer.style.top = y + "px";
+
+  flash();
+  checkDamage(x, y, 20);
+}
+
+/* 💀 ดาเมจ */
+function checkDamage(x, y, dmg) {
+  let dist = Math.hypot(px - x, py - y);
+
+  if (dist < 150) {
+    hp -= dmg;
+    flash();
+    updateHUD();
+
+    if (hp <= 0) gameOver();
+  }
+}
+
+/* 🔴 เอฟเฟกต์ */
+function flash() {
+  document.body.style.background = "red";
+
+  let sound = document.getElementById("sound");
+  sound.currentTime = 0;
+  sound.play();
+
+  setTimeout(() => {
+    document.body.style.background = "black";
+  }, 200);
+}
+
+/* 📊 HUD */
+function updateHUD() {
+  document.getElementById("level").innerText = level;
+  document.getElementById("hp").innerText = hp;
+  document.getElementById("score").innerText = score;
+  document.getElementById("target").innerText = target;
+}
+
+/* 💀 จบเกม */
+function gameOver() {
+  document.getElementById("camera").style.display = "none";
+  document.getElementById("gameover").style.display = "block";
+}
+
+/* 🎥 กล้อง */
+function gameLoop() {
+  setInterval(() => {
+    document.getElementById("map").style.transform =
+      `translate(${-px + window.innerWidth/2}px, ${-py + window.innerHeight/2}px)`;
+  }, 30);
+}
+</script>
+
+</body>
+            </html>
